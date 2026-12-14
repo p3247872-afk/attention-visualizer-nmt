@@ -1,0 +1,46 @@
+RECURRENT SEQ2SEQ ATTENTION NMT TRAINING & TEST REPORT
+================================================================
+Parallel Corpus: 12000 English-Spanish pairs (Tatoeba spa-eng)
+Split: 10800 train / 1200 validation
+Vocab Sizes: English=1593 tokens | Spanish=2297 tokens
+Architecture: BiGRU Encoder + 4-Head Scaled Attention + GRU Decoder (hidden=128, embed=96)
+Training Time (CPU): 415.8s
+
+1. Epoch-by-Epoch Training History (4-Head Model)
+----------------------------------------------------------------
+Epoch 01 | train_loss=4.3985 | val_loss=3.7078 | val_token_acc=28.50%
+Epoch 02 | train_loss=2.9504 | val_loss=3.0920 | val_token_acc=42.17%
+Epoch 03 | train_loss=2.3912 | val_loss=2.7664 | val_token_acc=45.87%
+Epoch 04 | train_loss=1.9701 | val_loss=2.4389 | val_token_acc=50.23%
+Epoch 05 | train_loss=1.6160 | val_loss=2.3522 | val_token_acc=51.23%
+Epoch 06 | train_loss=1.3544 | val_loss=2.2387 | val_token_acc=53.03%
+Epoch 07 | train_loss=1.2092 | val_loss=2.1683 | val_token_acc=55.09%
+Epoch 08 | train_loss=1.1306 | val_loss=2.0849 | val_token_acc=56.06%
+
+Held-out Validation Smoothed BLEU (300 pairs): 18.05
+
+2. Honest Ablation: 4-Head Attention vs. 1-Head Attention (Same Epochs)
+----------------------------------------------------------------
+1-Head Attention | val_loss=2.0794 | val_acc=55.80% | val_BLEU=19.57
+4-Head Attention | val_loss=2.0849 | val_acc=56.06% | val_BLEU=18.05
+
+3. Real Sample Translations (from saved checkpoint)
+----------------------------------------------------------------
+EN: i love you .               -> ES: te amo a usted.
+EN: where is the station ?     -> ES: ¿ donde esta el <unk>?
+EN: she is my friend .         -> ES: ella es mi amigo.
+EN: he reads a book .          -> ES: el un un libro.
+EN: we need more time .        -> ES: necesitamos mas.
+
+4. Automated Unit & Flask API Tests (unittest)
+----------------------------------------------------------------
+test_index_health_and_examples (test_nmt.TestNMTFlaskAPI.test_index_health_and_examples) ... ok
+test_translate_endpoint_valid_and_invalid (test_nmt.TestNMTFlaskAPI.test_translate_endpoint_valid_and_invalid) ... ok
+test_forward_and_attention_weights_sum_to_one (test_nmt.TestSeq2SeqAttentionModel.test_forward_and_attention_weights_sum_to_one) ... ok
+test_translate_returns_all_heads (test_nmt.TestSeq2SeqAttentionModel.test_translate_returns_all_heads) ... ok
+test_vocabulary_build_and_encode (test_nmt.TestSeq2SeqAttentionModel.test_vocabulary_build_and_encode) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.077s
+
+OK

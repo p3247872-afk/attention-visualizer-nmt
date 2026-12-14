@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attention Visualizer for Machine Translation</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0f766e;
+      --accent-dark: #0d5e58;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.3rem, 2.5vw, 1.8rem);
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .model-meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .panel-title {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    input[type="text"] {
+      flex: 1 1 260px;
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn.active {
+      background: var(--text);
+      border-color: var(--text);
+      color: #ffffff;
+    }
+    .examples-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .example-btn {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .example-btn:hover { background: #e2e8f0; }
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .head-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+    }
+    .head-tab {
+      min-height: 38px;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .head-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+    .translation-box {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+      padding: 14px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+    @media (max-width: 640px) {
+      .translation-box { grid-template-columns: 1fr; }
+    }
+    .box-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .box-text {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    #heatmapPlot { width: 100%; height: 420px; }
+    .grid-heads {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+    @media (max-width: 780px) {
+      .grid-heads { grid-template-columns: 1fr; }
+    }
+    .mini-plot {
+      width: 100%;
+      height: 290px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+    }
+    .token-inspector {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .token-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 12px;
+    }
+    .token-btn {
+      min-height: 36px;
+      padding: 5px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .token-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .error-banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #991b1b;
+      font-size: 0.86rem;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Machine Translation Attention Visualizer</h1>
+        <p class="subtitle">
+          Recurrent BiGRU Encoder-Decoder with 4-Head Scaled Attention (English to Spanish, trained on 12,000 Tatoeba pairs).
+        </p>
+      </div>
+      <div class="model-meta mono" id="modelMeta">Loading model stats...</div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert"></div>
+
+    <section class="panel">
+      <h2 class="panel-title">1. Enter an English Sentence or Pick an Example</h2>
+      <div class="input-row">
+        <input id="sentenceInput" type="text" placeholder="Type an English sentence (e.g., where is my book ?)" value="where is my book ?" />
+        <button id="translateBtn" class="btn btn-primary" type="button">Translate & Inspect Attention</button>
+      </div>
+      <div class="examples-row" id="examplesRow"></div>
+    </section>
+
+    <section class="panel">
+      <div class="translation-box">
+        <div>
+          <div class="box-label">Source Input (English Tokens)</div>
+          <div class="box-text" id="sourceText">-</div>
+        </div>
+        <div>
+          <div class="box-label">Model Translation (Spanish)</div>
+          <div class="box-text" id="targetText">-</div>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="head-tabs" id="headTabs" role="tablist" aria-label="Attention Head Selector">
+          <button class="head-tab active" type="button" data-head="mean">Mean (All Heads)</button>
+          <button class="head-tab" type="button" data-head="head_1">Head 1</button>
+          <button class="head-tab" type="button" data-head="head_2">Head 2</button>
+          <button class="head-tab" type="button" data-head="head_3">Head 3</button>
+          <button class="head-tab" type="button" data-head="head_4">Head 4</button>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <label style="font-size:0.84rem; display:flex; align-items:center; gap:6px;">
+            <input id="showValuesToggle" type="checkbox" checked />
+            Show cell weights
+          </label>
+          <button id="compareHeadsBtn" class="btn" type="button">Compare All 4 Heads</button>
+        </div>
+      </div>
+
+      <div id="heatmapPlot"></div>
+      <div id="headsGrid" class="grid-heads" style="display:none;"></div>
+
+      <div class="token-inspector">
+        <div class="box-label">2. Tap a Translated Output Token to View Source Alignments</div>
+        <div class="token-row" id="targetTokenRow"></div>
+        <div id="alignmentSummary" class="mono" style="font-size:0.84rem; color:#334155;"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const state = {
+      result: null,
+      activeHead: "mean",
+      selectedTargetIdx: 0,
+      compareAll: false,
+    };
+
+    const errorBanner = document.getElementById("errorBanner");
+    const sentenceInput = document.getElementById("sentenceInput");
+    const showValuesToggle = document.getElementById("showValuesToggle");
+    const compareHeadsBtn = document.getElementById("compareHeadsBtn");
+    const headsGrid = document.getElementById("headsGrid");
+
+    function showError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.style.display = "block";
+    }
+
+    function clearError() {
+      errorBanner.style.display = "none";
+      errorBanner.textContent = "";
+    }
+
+    async function loadMetadataAndExamples() {
+      try {
+        const [healthRes, exRes] = await Promise.all([
+          fetch("/api/health"),
+          fetch("/api/examples"),
+        ]);
+        const health = await healthRes.json();
+        const ex = await exRes.json();
+
+        if (healthRes.ok && health.metrics) {
+          document.getElementById("modelMeta").textContent =
+            `Heads: ${health.num_heads} | Val Acc: ${health.metrics.final_val_acc}% | BLEU: ${health.metrics.val_bleu}`;
+        }
+        const row = document.getElementById("examplesRow");
+        row.innerHTML = "";
+        (ex.examples || []).forEach((sent) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "example-btn";
+          btn.textContent = sent;
+          btn.addEventListener("click", () => {
+            sentenceInput.value = sent;
+            runTranslation();
+          });
+          row.appendChild(btn);
+        });
+      } catch (err) {
+        showError("Unable to load API metadata: " + err.message);
+      }
+    }
+
+    async function runTranslation() {
+      clearError();
+      const sentence = sentenceInput.value.trim();
+      if (!sentence) {
+        showError("Enter an English sentence first.");
+        return;
+      }
+      try {
+        const res = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sentence }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.error || "Translation failed.");
+          return;
+        }
+        state.result = data;
+        state.selectedTargetIdx = 0;
+        document.getElementById("sourceText").textContent = data.source_tokens.join(" ");
+        document.getElementById("targetText").textContent = data.translation || "(empty)";
+        renderHeatmap();
+        renderTokenInspector();
+        if (state.compareAll) renderHeadGrid();
+      } catch (err) {
+        showError("Request error: " + err.message);
+      }
+    }
+
+    function buildHeatmapTrace(zMatrix, xTokens, yTokens, showText) {
+      const annotations = [];
+      if (showText) {
+        for (let i = 0; i < yTokens.length; i++) {
+          for (let j = 0; j < xTokens.length; j++) {
+            const val = zMatrix[i][j];
+            annotations.push({
+              x: xTokens[j],
+              y: yTokens[i],
+              text: val.toFixed(2),
+              showarrow: false,
+              font: {
+                size: 11,
+                color: val > 0.5 ? "#ffffff" : "#0f172a",
+              },
+            });
+          }
+        }
+      }
+      return {
+        trace: {
+          z: zMatrix,
+          x: xTokens,
+          y: yTokens,
+          type: "heatmap",
+          colorscale: "YlGnBu",
+          zmin: 0,
+          zmax: 1,
+          hovertemplate: "Target: %{y}<br>Source: %{x}<br>Weight: %{z:.3f}<extra></extra>",
+        },
+        annotations,
+      };
+    }
+
+    function renderHeatmap() {
+      if (!state.result) return;
+      const { source_tokens, target_tokens, attention_heads } = state.result;
+      const matrix = attention_heads[state.activeHead] || attention_heads.mean;
+      const showText = showValuesToggle.checked;
+
+      // Disambiguate repeated tokens visually on axes while keeping readable labels
+      const xLabels = source_tokens.map((t, i) => `${t} [${i}]`);
+      const yLabels = target_tokens.map((t, i) => `${t} [${i}]`);
+
+      const { trace, annotations } = buildHeatmapTrace(matrix, xLabels, yLabels, showText);
+      Plotly.newPlot(
+        "heatmapPlot",
+        [trace],
+        {
+          title: `Attention Weights (${state.activeHead.replace("_", " ").toUpperCase()})`,
+          margin: { t: 44, r: 24, b: 64, l: 96 },
+          xaxis: { title: "Source Tokens (English)", side: "bottom" },
+          yaxis: { title: "Output Tokens (Spanish)", autorange: "reversed" },
+          annotations,
+          paper_bgcolor: "#ffffff",
+          plot_bgcolor: "#ffffff",
+        },
+        { responsive: true }
+      );
+    }
+
+    function renderHeadGrid() {
+      if (!state.result) return;
+      const { source_tokens, target_tokens, attention_heads } = state.result;
+      const xLabels = source_tokens.map((t, i) => `${t} [${i}]`);
+      const yLabels = target_tokens.map((t, i) => `${t} [${i}]`);
+
+      headsGrid.innerHTML = "";
+      ["head_1", "head_2", "head_3", "head_4"].forEach((headKey, idx) => {
+        const div = document.createElement("div");
+        div.className = "mini-plot";
+        div.id = `mini_${headKey}`;
+        headsGrid.appendChild(div);
+
+        const matrix = attention_heads[headKey];
+        const { trace } = buildHeatmapTrace(matrix, xLabels, yLabels, false);
+        Plotly.newPlot(
+          div.id,
+          [trace],
+          {
+            title: `Head ${idx + 1}`,
+            margin: { t: 36, r: 16, b: 48, l: 74 },
+            yaxis: { autorange: "reversed" },
+            paper_bgcolor: "#ffffff",
+          },
+          { responsive: true, displayModeBar: false }
+        );
+      });
+    }
+
+    function renderTokenInspector() {
+      if (!state.result) return;
+      const row = document.getElementById("targetTokenRow");
+      const summary = document.getElementById("alignmentSummary");
+      const { source_tokens, target_tokens, attention_heads } = state.result;
+      const matrix = attention_heads[state.activeHead] || attention_heads.mean;
+
+      row.innerHTML = "";
+      target_tokens.forEach((tok, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `token-btn ${idx === state.selectedTargetIdx ? "active" : ""}`;
+        btn.textContent = tok;
+        btn.addEventListener("click", () => {
+          state.selectedTargetIdx = idx;
+          renderTokenInspector();
+        });
+        row.appendChild(btn);
+      });
+
+      const weights = matrix[state.selectedTargetIdx] || [];
+      const ranked = weights
+        .map((w, j) => ({ token: source_tokens[j], weight: w }))
+        .sort((a, b) => b.weight - a.weight)
+        .slice(0, 4);
+
+      summary.textContent =
+        `Top source alignments for '${target_tokens[state.selectedTargetIdx]}': ` +
+        ranked.map((r) => `${r.token} (${(r.weight * 100).toFixed(1)}%)`).join(" | ");
+    }
+
+    document.querySelectorAll("[data-head]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-head]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.activeHead = btn.dataset.head;
+        renderHeatmap();
+        renderTokenInspector();
+      });
+    });
+
+    showValuesToggle.addEventListener("change", renderHeatmap);
+
+    compareHeadsBtn.addEventListener("click", () => {
+      state.compareAll = !state.compareAll;
+      compareHeadsBtn.classList.toggle("active", state.compareAll);
+      headsGrid.style.display = state.compareAll ? "grid" : "none";
+      if (state.compareAll) renderHeadGrid();
+    });
+
+    document.getElementById("translateBtn").addEventListener("click", runTranslation);
+    sentenceInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runTranslation();
+    });
+
+    loadMetadataAndExamples();
+    runTranslation();
+  </script>
+</body>
+</html>
